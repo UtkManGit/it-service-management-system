@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from database import engine
+from sqlalchemy import text
 
 app = FastAPI()
 
@@ -30,58 +32,134 @@ def home():
 
 @app.get("/tickets")
 def get_tickets():
-    return tickets
+    with engine.connect() as connection:
+        result = connection.execute(
+            text("SELECT * FROM tickets ORDER BY id")
+        )
+
+        tickets_from_db = []
+
+        for row in result:
+            tickets_from_db.append({
+                "id": row.id,
+                "title": row.title,
+                "priority": row.priority,
+                "resolved": row.resolved
+            })
+
+        return tickets_from_db
 
 @app.post("/tickets")
 def create_ticket(new_ticket: TicketCreate):
-    ticket = {
-        "id": len(tickets) + 1,
-        "title": new_ticket.title,
-        "priority": new_ticket.priority,
-        "resolved": False
-    }
+    with engine.connect() as connection:
+        result = connection.execute(
+            text("""
+                INSERT INTO tickets (title, priority)
+                VALUES (:title, :priority)
+                RETURNING id, title, priority, resolved
+            """),
+            {
+                "title": new_ticket.title,
+                "priority": new_ticket.priority
+            }
+        )
 
-    tickets.append(ticket)
+        connection.commit()
 
-    return ticket
+        row = result.fetchone()
+
+        return {
+            "id": row.id,
+            "title": row.title,
+            "priority": row.priority,
+            "resolved": row.resolved
+        }
 
 @app.get("/tickets/{ticket_id}")
 def get_ticket(ticket_id: int):
+    with engine.connect() as connection:
+        result = connection.execute(
+            text("""
+                SELECT * FROM tickets
+                WHERE id = :ticket_id
+            """),
+            {
+                "ticket_id": ticket_id
+            }
+        )
 
-    for ticket in tickets:
-        if ticket["id"] == ticket_id:
-            return ticket
+        row = result.fetchone()
 
-    raise HTTPException(
-        status_code=404,
-        detail="Ticket not found"
-    )
+        if row is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ticket not found"
+            )
 
+        return {
+            "id": row.id,
+            "title": row.title,
+            "priority": row.priority,
+            "resolved": row.resolved
+        }
+    
 @app.patch("/tickets/{ticket_id}")
 def update_ticket(ticket_id: int, update: TicketUpdate):
+    with engine.connect() as connection:
+        result = connection.execute(
+            text("""
+                UPDATE tickets
+                SET resolved = :resolved
+                WHERE id = :ticket_id
+                RETURNING id, title, priority, resolved
+            """),
+            {
+                "resolved": update.resolved,
+                "ticket_id": ticket_id
+            }
+        )
 
-    for ticket in tickets:
-        if ticket["id"] == ticket_id:
-            ticket["resolved"] = update.resolved
-            return ticket
+        row = result.fetchone()
 
-    raise HTTPException(
-        status_code=404,
-        detail="Ticket not found"
-    )
+        if row is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ticket not found"
+            )
 
+        connection.commit()
+
+        return {
+            "id": row.id,
+            "title": row.title,
+            "priority": row.priority,
+            "resolved": row.resolved
+        }
+    
 @app.delete("/tickets/{ticket_id}")
 def delete_ticket(ticket_id: int):
-
-    for ticket in tickets:
-        if ticket["id"] == ticket_id:
-            tickets.remove(ticket)
-
-            return {
-                "message": "Ticket deleted successfully"
+    with engine.connect() as connection:
+        result = connection.execute(
+            text("""
+                DELETE FROM tickets
+                WHERE id = :ticket_id
+                RETURNING id
+            """),
+            {
+                "ticket_id": ticket_id
             }
+        )
 
-    raise HTTPException(
-        status_code=404,
-        detail="Ticket not found"
-    )
+        row = result.fetchone()
+
+        if row is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ticket not found"
+            )
+
+        connection.commit()
+
+        return {
+            "message": "Ticket deleted successfully"
+        }
