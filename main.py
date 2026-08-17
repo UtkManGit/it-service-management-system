@@ -5,7 +5,8 @@ from sqlalchemy import text
 from fastapi import Depends
 from sqlalchemy.orm import Session
 from database import SessionLocal
-from models import Ticket
+from models import Ticket, User
+from security import hash_password
 
 app = FastAPI()
 
@@ -23,6 +24,10 @@ class TicketCreate(BaseModel):
     priority: str
 class TicketUpdate(BaseModel):
     resolved: bool
+class UserCreate(BaseModel):
+    name: str
+    email: str
+    password: str
 
 tickets = [
     {
@@ -117,4 +122,31 @@ def delete_ticket(ticket_id: int, db: Session = Depends(get_db)):
 
     return {
         "message": "Ticket deleted successfully"
+    }
+
+@app.post("/register")
+def register_user(user: UserCreate, db: Session = Depends(get_db)):
+
+    existing_user = db.query(User).filter(User.email == user.email).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered"
+        )
+
+    new_user = User(
+        name=user.name,
+        email=user.email,
+        password_hash=hash_password(user.password)
+    )
+
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    return {
+        "id": new_user.id,
+        "name": new_user.name,
+        "email": new_user.email
     }
