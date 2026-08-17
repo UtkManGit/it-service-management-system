@@ -1,5 +1,8 @@
 from sqlalchemy import Boolean, Column, Integer, String
 from sqlalchemy.orm import declarative_base
+from datetime import datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Integer, String
 
 Base = declarative_base()
 
@@ -7,7 +10,10 @@ Base = declarative_base()
 class Ticket(Base):
     __tablename__ = "tickets"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     title = Column(String(200), nullable=False)
+    description = Column(String(1000), nullable=True)
     priority = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False, default="OPEN")
     resolved = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

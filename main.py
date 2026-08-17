@@ -19,6 +19,7 @@ def get_db():
 
 class TicketCreate(BaseModel):
     title: str
+    description: str | None = None
     priority: str
 class TicketUpdate(BaseModel):
     resolved: bool
@@ -52,9 +53,11 @@ def get_tickets(db: Session = Depends(get_db)):
 def create_ticket(new_ticket: TicketCreate, db: Session = Depends(get_db)):
 
     ticket = Ticket(
-        title=new_ticket.title,
-        priority=new_ticket.priority,
-        resolved=False
+    title=new_ticket.title,
+    description=new_ticket.description,
+    priority=new_ticket.priority,
+    status="OPEN",
+    resolved=False
     )
 
     db.add(ticket)
