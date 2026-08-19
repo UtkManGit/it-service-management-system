@@ -6,9 +6,22 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 from database import SessionLocal
 from models import Ticket, User
-from security import hash_password
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    decode_access_token
+)
 
 app = FastAPI()
+security = HTTPBearer()
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    token = credentials.credentials
+    return decode_access_token(token)
 
 def get_db():
     db = SessionLocal()
@@ -26,6 +39,9 @@ class TicketUpdate(BaseModel):
     resolved: bool
 class UserCreate(BaseModel):
     name: str
+    email: str
+    password: str
+class UserLogin(BaseModel):
     email: str
     password: str
 
@@ -49,7 +65,10 @@ def home():
     return {"message": "IT Service Management System is running"}
 
 @app.get("/tickets")
-def get_tickets(db: Session = Depends(get_db)):
+def get_tickets(
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+):
     tickets = db.query(Ticket).all()
 
     return tickets
@@ -149,4 +168,26 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
         "id": new_user.id,
         "name": new_user.name,
         "email": new_user.email
+    }
+
+@app.post("/login")
+def login_user(login: UserLogin, db: Session = Depends(get_db)):
+
+    user = db.query(User).filter(User.email == login.email).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    if not verify_password(login.password, user.password_hash):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+    access_token = create_access_token(user.id)
+    return {
+    "access_token": access_token,
+    "token_type": "bearer"
     }
