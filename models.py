@@ -2,7 +2,7 @@ from sqlalchemy import Boolean, Column, Integer, String
 from sqlalchemy.orm import declarative_base
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, ForeignKey
 
 Base = declarative_base()
 
@@ -17,6 +17,11 @@ class Ticket(Base):
     status = Column(String(20), nullable=False, default="OPEN")
     resolved = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_by = Column(
+    Integer,
+    ForeignKey("users.id"),
+    nullable=True
+)
 
 class User(Base):
     __tablename__ = "users"

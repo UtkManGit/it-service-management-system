@@ -69,19 +69,26 @@ def get_tickets(
     db: Session = Depends(get_db),
     current_user_id: int = Depends(get_current_user_id)
 ):
-    tickets = db.query(Ticket).all()
+    tickets = db.query(Ticket).filter(
+    Ticket.created_by == current_user_id
+).all()
 
     return tickets
 
 @app.post("/tickets")
-def create_ticket(new_ticket: TicketCreate, db: Session = Depends(get_db)):
+def create_ticket(
+    new_ticket: TicketCreate,
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+):
 
     ticket = Ticket(
     title=new_ticket.title,
     description=new_ticket.description,
     priority=new_ticket.priority,
     status="OPEN",
-    resolved=False
+    resolved=False,
+    created_by=current_user_id
     )
 
     db.add(ticket)
@@ -91,9 +98,15 @@ def create_ticket(new_ticket: TicketCreate, db: Session = Depends(get_db)):
     return ticket
 
 @app.get("/tickets/{ticket_id}")
-def get_ticket(ticket_id: int, db: Session = Depends(get_db)):
-
-    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+def get_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
+):
+    ticket = db.query(Ticket).filter(
+        Ticket.id == ticket_id,
+        Ticket.created_by == current_user_id
+    ).first()
 
     if ticket is None:
         raise HTTPException(
@@ -101,16 +114,20 @@ def get_ticket(ticket_id: int, db: Session = Depends(get_db)):
             detail="Ticket not found"
         )
 
-    return ticket   
+    return ticket  
 
 @app.patch("/tickets/{ticket_id}")
 def update_ticket(
     ticket_id: int,
     update: TicketUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user_id: int = Depends(get_current_user_id)
 ):
 
-    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+    ticket = db.query(Ticket).filter(
+    Ticket.id == ticket_id,
+    Ticket.created_by == current_user_id
+).first()
 
     if ticket is None:
         raise HTTPException(
@@ -126,9 +143,12 @@ def update_ticket(
     return ticket
 
 @app.delete("/tickets/{ticket_id}")
-def delete_ticket(ticket_id: int, db: Session = Depends(get_db)):
+def delete_ticket(ticket_id: int, db: Session = Depends(get_db),current_user_id: int = Depends(get_current_user_id)):
 
-    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+    ticket = db.query(Ticket).filter(
+    Ticket.id == ticket_id,
+    Ticket.created_by == current_user_id
+).first()
 
     if ticket is None:
         raise HTTPException(
